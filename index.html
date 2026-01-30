@@ -1,0 +1,541 @@
+
+
+I have updated the layout. Now, when you open **z.ai Studio**, you will see a **Dashboard** with exactly **3 Dialog Boxes** floating over the editor:
+
+1.  **z.ai Creator (Purple):** Type a description (e.g., "Make a calculator") and z.ai creates the files for you.
+2.  **File Explorer (Blue):** Shows your current project files.
+3.  **Live Fixer (Red):** Shows errors and solutions in real-time.
+
+Once you click **"Start Coding"** or open a file, the dashboard fades away to reveal the full editor. You can bring it back anytime with the "Dashboard" button.
+
+Save this code as an `.html` file.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>z.ai Studio - Dashboard Edition</title>
+    <style>
+        :root {
+            --bg-dark: #1e1e1e;
+            --bg-panel: #252526;
+            --bg-sidebar: #333333;
+            --border: #3e3e42;
+            --accent: #007acc;
+            --text-main: #d4d4d4;
+            --text-dim: #858585;
+            --ai-color: #9b59b6;
+            --ai-bg: #2c2c35;
+            --success: #4caf50;
+            --error: #f44336;
+            --font-code: 'Consolas', 'Monaco', 'Courier New', monospace;
+            --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * { box-sizing: border-box; outline: none; }
+        
+        body, html {
+            margin: 0; padding: 0;
+            height: 100%; width: 100%;
+            font-family: var(--font-ui);
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden;
+        }
+
+        /* --- Main App Grid --- */
+        #app {
+            display: grid;
+            grid-template-columns: 250px 1fr 300px;
+            grid-template-rows: 40px 1fr 140px;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* --- Dashboard Overlay (The 3 Dialogs) --- */
+        #dashboard-overlay {
+            position: absolute;
+            top: 40px; left: 0; right: 0; bottom: 0;
+            background: rgba(30, 30, 30, 0.95);
+            backdrop-filter: blur(5px);
+            z-index: 10;
+            display: flex; /* Visible by default */
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            padding: 20px;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        
+        #dashboard-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.95);
+        }
+
+        .dialog-container {
+            display: flex;
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+            height: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .dialog-box {
+            flex: 1;
+            min-width: 300px;
+            background: #2d2d30;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transition: transform 0.2s;
+        }
+
+        .dialog-box:hover { transform: translateY(-5px); border-color: #666; }
+
+        /* Dialog 1: AI Creator (Purple Theme) */
+        .box-creator { border-top: 4px solid var(--ai-color); }
+        .box-creator h3 { color: var(--ai-color); margin-top: 0; }
+        
+        /* Dialog 2: File List (Blue Theme) */
+        .box-files { border-top: 4px solid var(--accent); }
+        .box-files h3 { color: var(--accent); margin-top: 0; }
+        .file-list-dash { list-style: none; padding: 0; overflow-y: auto; flex: 1; }
+        .file-item-dash {
+            padding: 10px; border-bottom: 1px solid var(--border); cursor: pointer;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .file-item-dash:hover { background: #3e3e42; }
+
+        /* Dialog 3: Fix Error (Red Theme) */
+        .box-fix { border-top: 4px solid var(--error); }
+        .box-fix h3 { color: var(--error); margin-top: 0; }
+        .fix-log { flex: 1; overflow-y: auto; font-family: var(--font-code); font-size: 0.85rem; margin-top: 10px; }
+        .fix-item { padding: 8px; background: rgba(244, 67, 54, 0.1); border-left: 3px solid var(--error); margin-bottom: 5px; }
+
+        /* --- Header --- */
+        header {
+            grid-column: 1 / -1;
+            background-color: #3c3c3c;
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            border-bottom: 1px solid var(--border);
+            justify-content: space-between;
+            z-index: 20;
+        }
+
+        .brand { font-weight: bold; font-size: 1rem; color: #fff; display: flex; align-items: center; gap: 8px; }
+        .brand span { color: var(--ai-color); }
+
+        .toolbar-actions { display: flex; align-items: center; gap: 10px; }
+
+        .btn-main {
+            background-color: var(--success);
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9rem;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .btn-main:hover { background-color: #43a047; }
+        
+        .btn-dashboard {
+            background: var(--ai-color);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        /* --- Editor Area (Same as before) --- */
+        #sidebar, #editor-area, #terminal, #ai-panel {
+            /* Styles from previous version */
+            grid-row: 2 / 3;
+            grid-column: 2 / 3;
+            display: flex; flex-direction: column; position: relative; background-color: var(--bg-dark);
+        }
+        
+        #sidebar { grid-column: 1 / 2; background: var(--bg-sidebar); border-right: 1px solid var(--border); }
+        #ai-panel { grid-row: 2 / 4; grid-column: 3 / 4; background: var(--ai-bg); border-left: 1px solid var(--border); }
+        #terminal { grid-row: 3 / 4; grid-column: 2 / 3; background: var(--bg-panel); border-top: 1px solid var(--border); padding: 10px; font-family: var(--font-code); font-size: 0.85rem; overflow-y: auto; }
+
+        #tabs { display: flex; background: var(--bg-panel); height: 30px; overflow-x: auto; }
+        .tab { padding: 0 12px; background: #2d2d2d; color: var(--text-dim); border-right: 1px solid var(--border); cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; user-select: none;}
+        .tab.active { background: var(--bg-dark); color: #fff; border-top: 2px solid var(--accent); }
+
+        #code-container { flex: 1; position: relative; overflow: hidden; font-family: var(--font-code); font-size: 14px; line-height: 1.5; }
+        #editor-textarea, #editor-highlight {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            padding: 10px; padding-left: 40px; border: none; margin: 0; background: transparent;
+            white-space: pre; overflow: auto; tab-size: 4;
+        }
+        #editor-textarea { z-index: 2; color: transparent; caret-color: #fff; resize: none; }
+        #editor-highlight { z-index: 1; color: var(--text-main); pointer-events: none; }
+        #line-numbers {
+            position: absolute; top: 0; left: 0; width: 30px; height: 100%;
+            background: var(--bg-dark); border-right: 1px solid var(--border); color: var(--text-dim);
+            text-align: right; padding: 10px 4px; font-family: var(--font-code); font-size: 14px; line-height: 1.5; overflow: hidden; z-index: 3; user-select: none;
+        }
+        .token-keyword { color: #569cd6; font-weight: bold; }
+        .token-string { color: #ce9178; }
+        .token-comment { color: #6a9955; font-style: italic; }
+        .token-function { color: #dcdcaa; }
+
+        /* Inputs for Dialog */
+        .dash-input {
+            width: 100%; background: #1e1e1e; border: 1px solid var(--border); color: white;
+            padding: 10px; border-radius: 4px; margin-bottom: 10px; font-family: inherit;
+        }
+        .dash-btn {
+            width: 100%; padding: 10px; border: none; border-radius: 4px; cursor: pointer;
+            font-weight: bold; color: white; transition: 0.2s;
+        }
+        .btn-create { background: var(--ai-color); }
+        .btn-create:hover { background: #8e44ad; }
+
+        /* AI Chat Area */
+        .ai-header { padding: 8px 10px; background: rgba(0,0,0,0.2); border-bottom: 1px solid var(--border); font-weight: bold; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
+        #chat-history { flex: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .msg { max-width: 90%; padding: 8px; border-radius: 6px; font-size: 0.85rem; }
+        .msg.ai { background: #3e3e42; color: #fff; align-self: flex-start; border: 1px solid #4e4e52; }
+        .msg.error-alert { background: rgba(244, 67, 54, 0.2); border-color: var(--error); }
+        .ai-input-area { padding: 10px; background: rgba(0,0,0,0.1); border-top: 1px solid var(--border); }
+        #chat-input { width: 100%; background: #1e1e1e; border: 1px solid var(--border); color: white; padding: 8px; border-radius: 4px; resize: none; height: 40px; font-family: inherit; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: #424242; border-radius: 4px; }
+
+        /* Mobile Responsive for Dialogs */
+        @media (max-width: 900px) {
+            .dialog-container { flex-direction: column; overflow-y: auto; }
+            .dialog-box { min-height: 200px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- Header -->
+    <header>
+        <div class="brand">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+            z.ai <span>Studio</span>
+        </div>
+        <div class="toolbar-actions">
+            <button class="btn-dashboard" id="btn-show-dashboard">☰ Dashboard</button>
+            <button class="btn-main" id="btn-run">
+                <span>▶</span> Run
+            </button>
+        </div>
+    </header>
+
+    <!-- Dashboard Overlay (3 Dialog Boxes) -->
+    <div id="dashboard-overlay">
+        <h1 style="color:white; margin-bottom: 10px;">Welcome to z.ai Studio</h1>
+        <div class="dialog-container">
+            
+            <!-- Dialog 1: z.ai Create -->
+            <div class="dialog-box box-creator">
+                <h3>🤖 z.ai Creator</h3>
+                <p style="color:var(--text-dim); font-size:0.9rem; margin-bottom:10px;">Describe what you want to build.</p>
+                <textarea id="ai-create-input" class="dash-input" rows="3" placeholder="e.g., Create a login page with HTML and CSS..."></textarea>
+                <button class="dash-btn btn-create" id="btn-ai-generate">✨ Generate Project</button>
+            </div>
+
+            <!-- Dialog 2: File List -->
+            <div class="dialog-box box-files">
+                <h3>📁 Project Files</h3>
+                <ul class="file-list-dash" id="dash-file-list">
+                    <!-- Files injected here -->
+                </ul>
+                <div style="margin-top:10px; text-align:right;">
+                    <button class="btn-secondary" id="dash-new-file" style="background:#444; color:white; border:none; padding:5px 10px; border-radius:3px; cursor:pointer;">+ New File</button>
+                </div>
+            </div>
+
+            <!-- Dialog 3: Fix Error -->
+            <div class="dialog-box box-fix">
+                <h3>🔧 Live Fixer</h3>
+                <div style="display:flex; align-items:center; gap:5px; margin-bottom:10px;">
+                    <div id="dash-status-dot" style="width:8px; height:8px; border-radius:50%; background:gray;"></div>
+                    <span id="dash-status-text" style="font-size:0.8rem; color:var(--text-dim);">System Idle</span>
+                </div>
+                <div class="fix-log" id="dash-fix-log">
+                    <div style="color:var(--text-dim); font-style:italic;">No active errors.</div>
+                </div>
+                <button class="dash-btn" style="background:var(--error); margin-top:10px;" onclick="runManualFix()">🔍 Scan & Fix Now</button>
+            </div>
+
+        </div>
+        <button class="btn-main" id="btn-close-dashboard" style="margin-top:20px; width:auto; padding: 10px 30px;">Start Coding ▶</button>
+    </div>
+
+    <!-- Standard IDE Panels (Initially covered by dashboard) -->
+    <aside id="sidebar">
+        <div style="padding:10px; font-size:0.8rem; color:var(--text-dim); text-transform:uppercase;">Explorer</div>
+        <ul id="file-list" style="list-style:none; padding:0; margin:0; overflow-y:auto;"></ul>
+    </aside>
+
+    <main id="editor-area">
+        <div id="tabs"></div>
+        <div id="code-container">
+            <div id="line-numbers">1</div>
+            <pre id="editor-highlight"><code id="highlight-content"></code></pre>
+            <textarea id="editor-textarea" spellcheck="false"></textarea>
+        </div>
+    </main>
+
+    <section id="terminal"></section>
+
+    <aside id="ai-panel">
+        <div class="ai-header">AI Assistant</div>
+        <div id="chat-history"></div>
+        <div class="ai-input-area">
+            <textarea id="chat-input" placeholder="Ask AI..."></textarea>
+        </div>
+    </aside>
+</div>
+
+<script>
+    // --- State ---
+    const state = {
+        files: [
+            { id: 1, name: 'index.html', language: 'html', content: '<h1>Hello z.ai</h1>\n<p>Use the dashboard to create files.</p>' }
+        ],
+        activeFileId: 1,
+        nextFileId: 2,
+        isRunning: false,
+        monitorInterval: null,
+        lastError: null
+    };
+
+    // --- DOM ---
+    const textarea = document.getElementById('editor-textarea');
+    const highlightPre = document.getElementById('highlight-content');
+    const lineNumbers = document.getElementById('line-numbers');
+    const dashboard = document.getElementById('dashboard-overlay');
+    const fileListEl = document.getElementById('file-list');
+    const dashFileListEl = document.getElementById('dash-file-list');
+    const dashFixLog = document.getElementById('dash-fix-log');
+    const dashStatusDot = document.getElementById('dash-status-dot');
+    const dashStatusText = document.getElementById('dash-status-text');
+
+    // --- Syntax Engine ---
+    const syntaxRules = {
+        javascript: [{ regex: /(\/\/.*$)/gm, class: 'token-comment' }, { regex: /\b(function|var|let|const|if|else|for|while|return|class|import|export|async|await)\b/g, class: 'token-keyword' }, { regex: /\b(console|window|document|Math)\b/g, class: 'token-function' }, { regex: /(".*?"|'.*?'|`.*?`)/g, class: 'token-string' }, { regex: /\b\d+\b/g, class: 'token-number' }],
+        html: [{ regex: /(&lt;\/?[\w-]+&gt;)/g, class: 'token-keyword' }, { regex: /(".*?")/g, class: 'token-string' }, { regex: /(&lt;!--[\s\S]*?--&gt;)/g, class: 'token-comment' }],
+        css: [{ regex: /(\/\*[\s\S]*?\*\/)/g, class: 'token-comment' }, { regex: /([a-zA-Z-]+)(?=:)/g, class: 'token-keyword' }, { regex: /(#[0-9a-fA-F]{3,6})/g, class: 'token-number' }, { regex: /(\d+(px|em|%|vh|vw)?)/g, class: 'token-number' }],
+        python: [{ regex: /(#.*$)/gm, class: 'token-comment' }, { regex: /\b(def|class|if|else|for|while|return|import|print)\b/g, class: 'token-keyword' }, { regex: /(".*?"|'.*?')/g, class: 'token-string' }, { regex: /\b\d+\b/g, class: 'token-number' }],
+        generic: [{ regex: /(\/\/.*$|#.*$)/gm, class: 'token-comment' }, { regex: /\b(function|var|let|if|else|return|def)\b/g, class: 'token-keyword' }, { regex: /(".*?"|'.*?')/g, class: 'token-string' }, { regex: /\b\d+\b/g, class: 'token-number' }]
+    };
+
+    function escapeHtml(text) { return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+    function highlight(code, language) {
+        let html = escapeHtml(code);
+        const rules = syntaxRules[language] || syntaxRules.generic;
+        rules.forEach(rule => { html = html.replace(rule.regex, `<span class="${rule.class}">$&</span>`); });
+        if (html[html.length - 1] === "\n") html += " ";
+        return html;
+    }
+
+    function updateEditor() {
+        const file = state.files.find(f => f.id === state.activeFileId);
+        if (!file) return;
+        if (textarea.value !== file.content) textarea.value = file.content;
+        highlightPre.innerHTML = highlight(file.content, file.language);
+        lineNumbers.innerHTML = Array(file.content.split('\n').length).fill(0).map((_, i) => i + 1).join('<br>');
+    }
+
+    function syncScroll() {
+        highlightPre.parentElement.scrollTop = textarea.scrollTop;
+        highlightPre.parentElement.scrollLeft = textarea.scrollLeft;
+        lineNumbers.scrollTop = textarea.scrollTop;
+    }
+
+    // --- File System ---
+    function renderFiles() {
+        const render = (el) => {
+            el.innerHTML = '';
+            state.files.forEach(file => {
+                const li = document.createElement('li');
+                li.className = el.id === 'file-list' ? `file-item ${file.id === state.activeFileId ? 'active' : ''}` : 'file-item-dash';
+                li.innerHTML = `<span>${file.name}</span> <span style="font-size:0.8em; opacity:0.5;">${file.language}</span>`;
+                li.style.display = 'flex'; li.style.justifyContent = 'space-between'; li.style.padding = el.id==='file-list'?'8px 15px':'10px';
+                li.style.borderLeft = el.id==='file-list' ? (file.id === state.activeFileId ? '2px solid var(--accent)' : '2px solid transparent') : 'none';
+                li.style.cursor = 'pointer';
+                li.onclick = () => switchFile(file.id);
+                el.appendChild(li);
+            });
+        };
+        render(fileListEl);
+        render(dashFileListEl);
+        renderTabs();
+    }
+
+    function renderTabs() {
+        const tabsEl = document.getElementById('tabs');
+        tabsEl.innerHTML = '';
+        state.files.forEach(file => {
+            const tab = document.createElement('div');
+            tab.className = `tab ${file.id === state.activeFileId ? 'active' : ''}`;
+            tab.innerText = file.name;
+            tab.onclick = () => switchFile(file.id);
+            tabsEl.appendChild(tab);
+        });
+    }
+
+    function switchFile(id) {
+        const current = state.files.find(f => f.id === state.activeFileId);
+        if(current) current.content = textarea.value;
+        state.activeFileId = id;
+        renderFiles();
+        updateEditor();
+        // Close dashboard on file selection
+        closeDashboard();
+    }
+
+    function addFile(name, lang, content) {
+        const newFile = { id: state.nextFileId++, name, language: lang, content };
+        state.files.push(newFile);
+        switchFile(newFile.id);
+    }
+
+    // --- Dashboard Actions ---
+    
+    // 1. z.ai Create
+    document.getElementById('btn-ai-generate').addEventListener('click', () => {
+        const prompt = document.getElementById('ai-create-input').value.toLowerCase();
+        if(!prompt) return;
+
+        // Simple AI Logic
+        if(prompt.includes('html') || prompt.includes('web')) {
+            addFile('index.html', 'html', '<!DOCTYPE html>\n<html>\n<body>\n  <h1>Generated by z.ai</h1>\n  <p>Project: ' + prompt + '</p>\n</body>\n</html>');
+            if(prompt.includes('css')) addFile('style.css', 'css', 'body { background: #333; color: white; }');
+            if(prompt.includes('js')) addFile('script.js', 'javascript', 'console.log("App started");');
+        } else if(prompt.includes('python')) {
+            addFile('main.py', 'python', '# Generated by z.ai\nprint("Hello from ' + prompt + '")');
+        } else {
+            addFile('main.js', 'javascript', '// Generated by z.ai\nconsole.log("Working on: ' + prompt + '");');
+        }
+        closeDashboard();
+    });
+
+    // 2. New File
+    document.getElementById('dash-new-file').addEventListener('click', () => {
+        const name = prompt("Filename:", "new.js");
+        if(name) {
+            let lang = 'generic';
+            if(name.endsWith('.html')) lang = 'html';
+            if(name.endsWith('.js')) lang = 'javascript';
+            if(name.endsWith('.css')) lang = 'css';
+            if(name.endsWith('.py')) lang = 'python';
+            addFile(name, lang, '');
+            closeDashboard();
+        }
+    });
+
+    // 3. Dashboard Toggle
+    function closeDashboard() {
+        dashboard.classList.add('hidden');
+    }
+    function openDashboard() {
+        dashboard.classList.remove('hidden');
+    }
+
+    document.getElementById('btn-close-dashboard').addEventListener('click', closeDashboard);
+    document.getElementById('btn-show-dashboard').addEventListener('click', openDashboard);
+
+    // --- Live Fixer Logic ---
+    function analyzeCode(content, lang) {
+        if (lang === 'javascript' || lang === 'css') {
+            const openB = (content.match(/\{/g) || []).length;
+            const closeB = (content.match(/\}/g) || []).length;
+            if (openB !== closeB) return { hasError: true, msg: "Missing brace '}'" };
+        }
+        return { hasError: false };
+    }
+
+    function updateFixer() {
+        const file = state.files.find(f => f.id === state.activeFileId);
+        const analysis = analyzeCode(file.content, file.language);
+
+        if (analysis.hasError) {
+            if (state.lastError !== analysis.msg) {
+                dashStatusDot.style.background = 'var(--error)';
+                dashStatusText.innerText = 'Error Found';
+                const div = document.createElement('div');
+                div.className = 'fix-item';
+                div.innerText = `❌ ${file.name}: ${analysis.msg}`;
+                dashFixLog.prepend(div);
+                state.lastError = analysis.msg;
+            }
+        } else {
+            if (state.lastError) {
+                dashStatusDot.style.background = 'var(--success)';
+                dashStatusText.innerText = 'Healthy';
+                state.lastError = null;
+            }
+        }
+    }
+
+    function runManualFix() {
+        const file = state.files.find(f => f.id === state.activeFileId);
+        const analysis = analyzeCode(file.content, file.language);
+        if(analysis.hasError) {
+            alert(`z.ai Fixer Suggestion:\n\nFile: ${file.name}\nProblem: ${analysis.msg}\n\nSolution: Add the missing character.`);
+        } else {
+            alert("No errors found in current file!");
+        }
+    }
+
+    // --- Input & Events ---
+    textarea.addEventListener('input', () => {
+        const file = state.files.find(f => f.id === state.activeFileId);
+        if (file) {
+            file.content = textarea.value;
+            updateEditor();
+            updateFixer(); // Run fixer on input
+        }
+    });
+    textarea.addEventListener('scroll', syncScroll);
+    textarea.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            const start = textarea.selectionStart;
+            textarea.value = textarea.value.substring(0, start) + "    " + textarea.value.substring(textarea.selectionEnd);
+            textarea.selectionStart = textarea.selectionEnd = start + 4;
+            updateEditor();
+        }
+    });
+
+    // --- Init ---
+    renderFiles();
+    updateEditor();
+    // Start fast monitor
+    setInterval(updateFixer, 500);
+
+</script>
+</body>
+</html>
+```
